@@ -177,9 +177,8 @@ export default function Home() {
       else if (recipeId.startsWith("spoon-")) {
         const realId = recipeId.replace("spoon-", "");
 
-        const response = await fetch(
-          `https://api.spoonacular.com/recipes/${realId}/information?apiKey=${process.env.NEXT_PUBLIC_SPOONACULAR_API_KEY}`
-        );
+        const response = await fetch(`/api/spoonacular/${realId}`);
+        
 
         if (!response.ok) throw new Error("Failed to fetch Spoonacular recipe");
 
