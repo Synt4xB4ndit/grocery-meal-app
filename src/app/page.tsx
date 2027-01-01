@@ -7,8 +7,9 @@
 // keeping both in sync adding/removing
 
 import { useState } from "react";
-import { GroceryItem, MealDBRecipe } from "@/types";
+import { GroceryItem, UnifiedRecipe, MealDBFullRecipe} from "@/types";
 import { ingredientMap } from "@/lib/ingredientMap";
+import { searchSpoonacularByIngredients } from "@/lib/spoonacular";
 import Image from 'next/image';
 
 
@@ -26,12 +27,12 @@ export default function Home() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // Additional state
-  const [recipes, setRecipes] = useState<MealDBRecipe[]>([]);
+  const [recipes, setRecipes] = useState<UnifiedRecipe[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
-  const [selectedRecipe, setSelectedRecipe] = useState<any | null>(null);
+  const [selectedRecipe, setSelectedRecipe] = useState<MealDBFullRecipe | null>(null);
   const [isRecipeLoading, setIsRecipeLoading] = useState(false);
 
 
@@ -68,54 +69,140 @@ export default function Home() {
     setIsLoading(true);
     setError(null);
     setRecipes([]);
+    setSelectedRecipe(null);
+    setSelectedRecipeId(null);
+
 
     try {
-      // Take the first selected ingredient and search by it
-      const rawName = selectedIngredients[0].name.toLowerCase();
-      const mainIngredient = ingredientMap[rawName] || rawName;
+      //
+      // Prepare the ingredient names
+      //
 
-      const response = await fetch(
-        `https://www.themealdb.com/api/json/v1/1/filter.php?i=${encodeURIComponent(mainIngredient)}`
-      );
+      // Get all selected ingredients to lowecase
+      const rawNames = selectedIngredients.map((item) => 
+      item.name.toLowerCase()
+    );
 
-      if (!response.ok) {
-        throw new Error("Failed to fetch recipes")
-      }
+      // For the MealDB we still use only the first ingredient
+      // free tier only offers one at a time
+      const firstRawName = rawNames[0];
+      const mealDbIngredient = ingredientMap[firstRawName] || firstRawName;
 
-      const data = await response.json();
-      setRecipes(data.meals || []);
+      // Call both APIs in parallel
+      const [mealDbResults, spoonResults] = await Promise.all([
+        // The MealDB
+        fetch(
+          `https://www.themealdb.com/api/json/v1/1/filter.php?i=${encodeURIComponent(
+            mealDbIngredient
+        )}`
+        )
+        .then((res) => {
+          if (!res.ok) throw new Error("The MealDB request failed");
+          return res.json();
+        })
+        .then ((data) => 
+          //Convert MealDB format -> our UnifiedRecipe format
+          (data.meals || []).map((meal: {
+            idMeal: string,
+            strMeal: string,
+            strMealThumb: string;
+          }) => ({
+            id: `mealdb-${meal.idMeal}`,
+            title: meal.strMeal,
+            image: meal.strMealThumb,
+            source: "mealdb" as const,
+          }))
+        )
+        .catch ((err) => {
+          console.error("TheMealDB error:", err);
+          return []; // return empty array so the other API can still work
+        }),
+
+        // Spoonacular
+        // This one supports multiple ingredients
+        searchSpoonacularByIngredients(rawNames),
+      ]);
+
+      //
+      // Merge the results
+      //
+      // Simple concatenation for now, later duplicate if necessary
+      const combined = [...mealDbResults, ...spoonResults];
+
+      setRecipes(combined);
     } catch (err) {
-      setError("Something went wrong while fetching recipes.")
       console.error(err);
+      setError("Something went wrong while fetching recipes.");
     } finally {
       setIsLoading(false);
     }
   };
+      
 
 
-  const handleSelectRecipe = async (idMeal: string) => {
-    setSelectedRecipeId(idMeal);
+  const handleSelectRecipe = async (recipeId: string) => {
+    setSelectedRecipeId(recipeId);
     setIsRecipeLoading(true);
     setSelectedRecipe(null);
 
     try {
-      const response = await fetch(
-        `https://www.themealdb.com/api/json/v1/1/lookup.php?i=${idMeal}`
-      );
+      // MealDB recipe
+      if (recipeId.startsWith("mealdb-")) {
+        const realId = recipeId.replace("mealdb-", "");
 
-      if (!response.ok) {
-        throw new Error("Failed to fetch recipe details")
+        const response = await fetch(
+          `https://www.themealdb.com/api/json/v1/1/lookup.php?i=${realId}`
+        );
+
+        if (!response.ok) throw new Error("Failed to fetch MealDB recipe");
+
+        const data = await response.json();
+        const meal = data.meals?.[0];
+
+        if (meal) {
+          setSelectedRecipe({
+            idMeal: meal.idMeal,
+            strMeal: meal.strMeal,
+            strCategory: meal.strCategory,
+            strArea: meal.strArea,
+            strInstructions: meal.strInstructions,
+            strMealThumb: meal.strMealThumb,
+            strYoutube: meal.strYoutube
+          });
+        }
       }
 
-      const data = await response.json();
-      setSelectedRecipe(data.meals?.[0] || null);
+
+      // Spoonacular recipe
+      else if (recipeId.startsWith("spoon-")) {
+        const realId = recipeId.replace("spoon-", "");
+
+        const response = await fetch(
+          `https://api.spoonacular.com/recipes/${realId}/information?apiKey=${process.env.NEXT_PUBLIC_SPOONACULAR_API_KEY}`
+        );
+
+        if (!response.ok) throw new Error("Failed to fetch Spoonacular recipe");
+
+        const data = await response.json();
+
+        setSelectedRecipe ({
+          idMeal: String(data.id),
+          strMeal: data.title,
+          strCategory: data.dishTypes?.[0] || "Spoonacular",
+          strArea: data.cuisines?.[0] || "",
+          strInstructions: data.instructions || data.summary || "No instructions available.",
+          strMealThumb: data.image,
+          strYoutube: undefined,
+        });
+      }
     } catch (err) {
-      console.error(err)
-      setError("Could not load the recipe details")
+      console.error(err);
+      setError("Could not load the recipe details");
     } finally {
       setIsRecipeLoading(false);
     }
-  };
+  }
+  
 
 
 
@@ -228,22 +315,24 @@ export default function Home() {
             </p>
           )}
 
-          {/* div class left off at */}
+          
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             {recipes.map((recipe) => (
               <div 
-                key={recipe.idMeal} 
-                onClick={() => handleSelectRecipe(recipe.idMeal)}
+                key={recipe.id} 
+                onClick={() => handleSelectRecipe(recipe.id)}
                 className="border rounded-lg overflow-hidden shadow-sm">
                 <Image
-                  src={recipe.strMealThumb}
-                  alt={recipe.strMeal}
+                  src={recipe.image}
+                  alt={recipe.title}
                   width={400}
                   height={300}
                   className="w-full h-40 object-cover"
                   />
                   <div className="p-3">
-                    <h3 className="font-medium">{recipe.strMeal}</h3>
+                    <h3 className="font-medium">{recipe.title}</h3>
+                    <p className="text-xs text-gray-500 mt-1 capitalize">{recipe.source}
+                    </p>
                   </div>
                 </div>
             ))}
@@ -269,7 +358,10 @@ export default function Home() {
 
                 <h4 className="font-semibold mb-2">Instructions</h4>
                 <p className="whitespace-pre-line text-sm leading-relaxed">
-                  {selectedRecipe.strInstructions}
+                  {selectedRecipe.strInstructions
+                  ?.replace(/<[^>]*>/g, "")
+                  .replace(/&nbsp;/g, " ")
+                  .trim()}
                 </p>
               </div>
             )}

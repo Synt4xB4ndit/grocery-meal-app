@@ -16,9 +16,22 @@ export type Recipe = {
     tags?: string[]; 
 };
 
-export type MealDBRecipe = {
+export type UnifiedRecipe = {
+    id: string;
+    title: string;
+    image: string;
+    source: "mealdb" | "spoonacular";
+    //optional fields
+    readyInMinutes?: number;
+    usedIngredientCount?: number;
+}
+
+export type MealDBFullRecipe = {
     idMeal: string;
     strMeal: string;
+    strCategory: string;
+    strArea: string;
+    strInstructions: string;
     strMealThumb: string;
-};
-
+    strYoutube?: string;
+}
