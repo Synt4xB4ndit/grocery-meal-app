@@ -247,7 +247,7 @@ export default function Home() {
                   disabled={isSelected}
                   className={`px-3 py-1.5 rounded-full text-sm border transition
                     ${isSelected ? "bg-blue-200 text-black cursor-not-allowed" : 
-                      "bg-amber-500 hover:bg-green-50 border-gray-300 hover:border-green-400"
+                      "bg-black hover:bg-green-50 border-gray-300 hover:border-green-400"
                     }`}
                 >
                   {item.name}
