@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export default function Header() {
     return (
-        <header className="w-full border-b bg-sky-400/80 backdrop-blur sticky top-0 z-50">
+        <header className="w-full border-b bg-black backdrop-blur sticky top-0 z-50">
             <nav className="max-w-5xl mx-auto flex items-center justify-between px-4 py-3">
                 
                 {/* Logo */}

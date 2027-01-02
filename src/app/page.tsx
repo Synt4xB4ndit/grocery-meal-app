@@ -343,30 +343,62 @@ export default function Home() {
         </section>
 
 
-        {/* Recipe Detail */}
+        {/* Recipe Detail Modal */}
         {selectedRecipeId && (
-          <section className="mt-12 border-t pt-8">
-            <h2 className="text-xl font-semibold mb-4">Recipe Details</h2>
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            {/* Backdrop */} 
+            <div
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+              onClick={() => {
+                setSelectedRecipeId(null);
+                setSelectedRecipe(null);
+              }}
+            />
 
-            {isRecipeLoading && <p>Loading recipe...</p>}
+          {/* Modal panel */}
+          <div className="relative bg-slate-900 text-white
+           rounded-2xl shadow-xl max-w-2xl w-full max-h-[85vh] 
+           overflow-y-auto border-slate-700">
+            {/* Close Button */}
+            <button
+              onClick={() => {
+                setSelectedRecipeId(null);
+                setSelectedRecipe(null);
+              }}
+              className="absolute top-4 right-4 text-slate-400 hover:text-white text-2xl leading-none"
+              >x</button>
 
-            {selectedRecipe && (
-              <div>
-                <h3 className="text-2xl font-bold mb-2">{selectedRecipe.strMeal}</h3>
-                <p className="text-gray-600 mb-4">
-                  {selectedRecipe.strCategory} - {selectedRecipe.strArea}
+
+            <div className="p-6">
+              {isRecipeLoading ? (
+                <p className="text-center py-12 text-slate-400">Loading recipe...</p>
+              ) : selectedRecipe ? ( 
+                <>
+                  <h2 className="text-2xl font-bold text-green-400 mb-2">
+                    {selectedRecipe.strMeal}
+                  </h2>
+
+                  <p className="text-sm text-slate-400 mb-6">
+                    {selectedRecipe.strCategory}
+                    {selectedRecipe.strArea ? ` • ${selectedRecipe.strArea}` : ""}
+                  </p>
+
+                  <h3 className="font-semibold text-green-300 mb-2">Instructions</h3>
+                  <p className="text-sm leading-relaxed text-slate-200 whitespace-preline">
+                    {selectedRecipe.strInstructions 
+                      ?.replace(/<[^>]*>/g, "")
+                      .replace(/&nbsp;/g, " ")
+                      .trim()}
+                  </p>
+                </>
+              ) : (
+                <p className="text-center py-12 text-slate-400">
+                  Could not load recipe details.
                 </p>
-
-                <h4 className="font-semibold mb-2">Instructions</h4>
-                <p className="whitespace-pre-line text-sm leading-relaxed">
-                  {selectedRecipe.strInstructions
-                  ?.replace(/<[^>]*>/g, "")
-                  .replace(/&nbsp;/g, " ")
-                  .trim()}
-                </p>
-              </div>
-            )}
-          </section>
+              )}
+            </div>
+           </div>
+        </div>
         )}
       </main>
   );
