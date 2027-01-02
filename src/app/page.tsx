@@ -221,7 +221,14 @@ export default function Home() {
 // The JSX
   return (
       <main className="p-6">
-        <h1 className="text-2xl font-bold mb-6">Grocery Meal App</h1>
+        <div className="mb-10">
+          <h1 className="text-3xl sm:text-4xl font bold text gray 900 mb-2">
+            What can I cook?
+          </h1>
+          <p className="text-gray-500 text-base">
+            Select an Ingredient you have at home
+          </p>
+        </div>
 
         {/* Build the ingredient selector an the selected list here */}
         
@@ -257,34 +264,29 @@ export default function Home() {
 
 
 
-        <section>
-          <h2 className="text-xl font-semibold mb-3">
+        <section className="mb-8">
+          <h2 className="text-xl font-semibold text-green-300 mb-4">
             Selected Ingredients ({selectedIngredients.length})
           </h2>
 
 
 
 
-          <div className="flex flex-wrap gap-2">
-            {selectedIngredients.length === 0 && (
+          <div className="flex flex-wrap gap-2 min-h-10.5">
+            {selectedIngredients.length === 0 ? (
               <p className="text-gray-500 text-sm">No Ingredients selected yet.</p>
-            )}
-
-
-            {/* map selectedIngredients */}
-            {selectedIngredients.map((item) => (
-             
-                <button
+            ) : (
+              selectedIngredients.map((item) => (
+                <button 
                   key={item.id}
                   onClick={() => handleRemoveIngredient(item.id)}
-                  className="px-3 py-1.5 rounded-full text-sm border border-red-300
-                     bg-red-500 hover:bg-red-100 transition flex items-center gap-2">
-                  {item.name}
-                  <span className="font-bold text-red-500">
-                    ✕
-                  </span>
-                </button>
-              ))}
+                  className="px-3 py-1.5 rounded-full text-sm bg-green-50 text-green-800 border border-green-200 
+                  flex items-center gap-2 hover:bg-green-100 transition">
+                    {item.name}
+                    <span className="font-bold text-green-600">x</span>
+                  </button>
+              ))
+            )}
           </div>
         </section>
 
@@ -294,8 +296,8 @@ export default function Home() {
           <button
             onClick={handleGenerateIdeas}
             disabled={selectedIngredients.length === 0 || isLoading}
-            className="px-5 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700
-            disabled:bg-gray-300 disabled:cursor-not-allowed transition"
+            className="px-6 py-3 bg-green-600 text-white font-medium rounded-xl hover:bg-green-700
+            disabled:bg-red-300 disabled:cursor-not-allowed transition"
           >
             {isLoading ? "Generating..." : "Generate Meal Ideas"}
           </button>
